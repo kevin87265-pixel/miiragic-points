@@ -1824,6 +1824,7 @@ function updateBothTabUI(){
 
 function doLogout(silent){
   var t=_token;
+  try{localStorage.removeItem('fd_tok');sessionStorage.removeItem('sec_tok');}catch(e){}
   if(t&&!silent)mgRpc('mg_logout',{p_token:t});
   setToken(null);
   currentAccount=null;currentRoleId='super';
@@ -3201,7 +3202,18 @@ function switchSuperTab(id,el){
 // 登入頁馬上出現（不用先等資料庫）；如果這個分頁之前登入過，直接用通行證取回資料
 (function(){
   try{sessionStorage.removeItem('miiragic_user');}catch(e){}
-  if(!_token){document.getElementById('login-screen').classList.add('show');return;}
+  if(!_token){
+    // 2026-11-29 同一組登入：填單系統登入過，這裡就不用再登入
+    var ft='';try{ft=localStorage.getItem('fd_tok')||'';}catch(e){}
+    if(!ft){document.getElementById('login-screen').classList.add('show');return;}
+    showLoading('載入中...');
+    mgRpc('mg_login_fd',{p_fd_token:ft}).then(function(r){
+      hideLoading();
+      if(r&&r.ok&&r.token){setToken(r.token);applyData(r.data);startSession(applyAccount(r.account),false);}
+      else{try{localStorage.removeItem('fd_tok');}catch(e){}document.getElementById('login-screen').classList.add('show');}
+    });
+    return;
+  }
   showLoading('載入中...');
   mgRpc('mg_load',{p_token:_token}).then(function(r){
     hideLoading();
